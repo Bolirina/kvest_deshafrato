@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ДЕШИФРАТОР — квест</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Courier New', Courier, monospace;
+    background: #0a0e1a;
+    color: #7fffd4;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .terminal {
+    max-width: 760px;
+    margin: 0 auto;
+    background: #0d1424;
+    border: 2px solid #1f3a5f;
+    border-radius: 10px;
+    box-shadow: 0 0 30px rgba(0,255,200,.08);
+    padding: 24px;
+  }
+  h1 {
+    text-align: center;
+    color: #4df08a;
+    letter-spacing: 4px;
+    margin-bottom: 6px;
+    font-size: 26px;
+  }
+  .sub {
+    text-align: center;
+    color: #4a6fa5;
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadein .4s; }
+  @keyframes fadein { from {opacity:0} to {opacity:1} }
+
+  /* ---- легенда ---- */
+  .legend {
+    background: #101a30;
+    border: 1px dashed #2a4a7a;
+    border-radius: 8px;
+    padding: 16px 18px;
+    line-height: 1.65;
+    font-size: 15px;
+    color: #b8d8f0;
+    margin-bottom: 18px;
+  }
+  .legend b { color: #ffd97f; }
+
+  label { display: block; margin: 14px 0 6px; font-size: 14px; }
+  input[type=text] {
+    width: 100%;
+    background: #060a14;
+    border: 1px solid #2a4a7a;
+    color: #7fffd4;
+    font-family: inherit;
+    font-size: 17px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    outline: none;
+  }
+  input[type=text]:focus { border-color: #4df08a; }
+  .btn {
+    display: inline-block;
+    background: #123d2a;
+    border: 1px solid #4df08a;
+    color: #4df08a;
+    font-family: inherit;
+    font-size: 15px;
+    letter-spacing: 2px;
+    padding: 10px 22px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-top: 14px;
+  }
+  .btn:hover { background: #1a5538; }
+  .btn.red { border-color: #ff5f5f; color: #ff5f5f; background: #3d1212; }
+  .btn.red:hover { background: #551a1a; }
+
+  /* ---- станции ---- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .tile {
+    background: #101a30;
+    border: 1px solid #2a4a7a;
+    border-radius: 8px;
+    padding: 14px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: .2s;
+  }
+  .tile:hover { border-color: #4df08a; transform: translateY(-2px); }
+  .tile .num { color: #4a6fa5; font-size: 12px; }
+  .tile .name { font-size: 14px; margin-top: 4px; }
+  .tile .status { margin-top: 8px; font-size: 18px; }
+  .tile.done { border-color: #4df08a; background: #0e2a1e; }
+  .tile.done .status { color: #4df08a; }
+
+  .progress {
+    margin-top: 20px;
+    text-align: center;
+    font-size: 15px;
+    letter-spacing: 3px;
+    color: #ffd97f;
+    min-height: 22px;
+  }
+
+  /* ---- экран станции ---- */
+  .task {
+    background: #101a30;
+    border-left: 3px solid #4df08a;
+    border-radius: 6px;
+    padding: 16px;
+    font-size: 15px;
+    line-height: 1.7;
+    margin-bottom: 16px;
+    white-space: pre-line;
+  }
+  .cipher {
+    display: inline-block;
+    background: #060a14;
+    border: 1px solid #2a4a7a;
+    color: #ffd97f;
+    font-size: 22px;
+    letter-spacing: 6px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    margin: 8px 0;
+  }
+  .msg { margin-top: 12px; font-size: 14px; min-height: 20px; }
+  .msg.ok { color: #4df08a; }
+  .msg.err { color: #ff5f5f; }
+  .msg.hint { color: #ffd97f; }
+
+  .letter-flood {
+    position: fixed;
+    inset: 0;
+    background: rgba(5,10,20,.96);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    animation: fadein .3s;
+  }
+  .letter-flood .big {
+    font-size: 160px;
+    color: #4df08a;
+    text-shadow: 0 0 60px #4df08a;
+  }
+  .letter-flood .cap { color: #b8d8f0; font-size: 15px; letter-spacing: 2px; margin-top: 12px; }
+
+  .password-box {
+    text-align: center;
+    background: #0e2a1e;
+    border: 2px solid #4df08a;
+    border-radius: 10px;
+    padding: 26px;
+    margin-top: 20px;
+  }
+  .password-box .pw {
+    font-size: 34px;
+    letter-spacing: 10px;
+    color: #4df08a;
+    margin: 14px 0;
+    text-shadow: 0 0 20px rgba(77,240,138,.6);
+  }
+  .final-actions { text-align: center; margin-top: 18px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .team-label { color: #4a6fa5; font-size: 13px; }
+  .back { color: #4a6fa5; cursor: pointer; font-size: 13px; text-decoration: underline; }
+  .back:hover { color: #7fffd4; }
+</style>
+</head>
+<body>
+<div class="terminal">
+  <div class="top">
+    <span class="team-label" id="teamLabel"></span>
+    <span class="back" id="btnReset" title="Сбросить прогресс">[ сброс ]</span>
+  </div>
+  <h1>ДЕШИФРАТОР</h1>
+  <div class="sub">система криптографического контроля &mdash; v1.1</div>
+
+  <!-- ЭКРАН ЛЕГЕНДЫ -->
+  <div class="screen active" id="scr-legend">
+    <div class="legend">
+      <b>Перехвачено!</b><br><br>
+      Команда юных криптографов (1&ndash;2 человека) перехватывает послание старого
+      программиста. Каждая станция &mdash; фрагмент шифра с ключевой буквой.
+      Собрав все буквы по порядку станций, команда получает пароль и отправляет
+      его в «штаб». Первые три команды получают суперприз &mdash; участие в гонке
+      беспилотников.
+    </div>
+    <label>Введите название команды:</label>
+    <input type="text" id="teamName" placeholder="например, «Кибер-Динамо»" maxlength="40">
+    <button class="btn" id="btnStart">НАЧАТЬ ДЕШИФРОВКУ &gt;&gt;</button>
+  </div>
+
+  <!-- ЭКРАН СТАНЦИЙ -->
+  <div class="screen" id="scr-map">
+    <div class="progress" id="progressBar"></div>
+    <div class="grid" id="grid"></div>
+    <div class="final-actions" id="finalZone"></div>
+  </div>
+
+  <!-- ЭКРАН ЗАДАНИЯ -->
+  <div class="screen" id="scr-station">
+    <span class="back" id="btnBack">&lt;&lt; назад к станциям</span>
+    <h2 id="stTitle" style="margin:14px 0; color:#7fffd4; font-size:20px;"></h2>
+    <div class="task" id="stTask"></div>
+    <label>Введите ответ:</label>
+    <input type="text" id="stAnswer" autocomplete="off">
+    <button class="btn" id="btnCheck">ПРОВЕРИТЬ</button>
+    <button class="btn" id="btnHint" style="display:none;">ПОДСКАЗКА (-1 минута)</button>
+    <div class="msg" id="stMsg"></div>
+  </div>
+
+  <!-- ФИНАЛ -->
+  <div class="screen" id="scr-final">
+    <div class="password-box">
+      ПАРОЛЬ СОБРАН. ПЕРЕДАЙТЕ ЕГО В ШТАБ:
+      <div class="pw" id="finalPw"></div>
+    </div>
+    <div class="final-actions">
+      <button class="btn" id="btnGoForm">ОТПРАВИТЬ ПАРОЛЬ В ШТАБ &gt;&gt;</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var FORM_URL = "https://forms.yandex.ru/u/6b0c1d62b9e5ca404240021b";
+var PASSWORD = "ЛАВЛЕЙС";
+
+var STATIONS = [
+  {
+    id: 1, name: "Двоичная дверь", letter: "Л",
+    task: "На двери кабинета записка: 10110.\n\nПереведи это двоичное число в десятичную систему — получишь номер следующего кабинета.",
+    answer: "22", hint: "Каждый разряд — степень двойки: 16 + 4 + 2."
+  },
+  {
+    id: 2, name: "QR-проводник", letter: "А",
+    task: "Отсканируй QR-код на этой станции. Он ведёт на страницу с числами:\n\n11 · 12 · 1 · 3 · 9 · 1 · 19 · 20 · 17 · 1\n\nЭто номера букв в алфавите (без Ё). Собери слово.",
+    answer: "КЛАВИАТУРА", hint: "11 = К, 12 = Л, 1 = А… дальше сам(а)."
+  },
+  {
+    id: 3, name: "Морзе", letter: "В",
+    task: "На стене передано по азбуке Морзе:\n\n-.-  ---  -..\n\nРядом висит таблица Морзе. Расшифруй слово.",
+    answer: "КОД", hint: "Первая буква: -.- = К."
+  },
+  {
+    id: 4, name: "Шифр Цезаря", letter: "Л",
+    task: "Перехваченное слово (каждая буква сдвинута по алфавиту на 3 вперёд):\n\nГОЖСУЛХП\n\nСдвинь каждую букву на 3 назад и прочитай слово.",
+    answer: "АЛГОРИТМ", hint: "Г → А, О → Л. Слово из 8 букв — основа любой программы."
+  },
+  {
+    id: 5, name: "Логика", letter: "Е",
+    task: "Три коробки: красная, синяя, зелёная. В одной — флешка с посланием.\n\nПодсказки:\n• В красной коробке флешки НЕТ.\n• Надпись на синей коробке: «флешка не здесь» — это ПРАВДА.\n\nГде флешка?",
+    answer: "ЗЕЛЁНАЯ", hint: "Красную вычеркнули первой подсказкой. Раз на синей написана правда — там её тоже нет."
+  },
+  {
+    id: 6, name: "Атбаш", letter: "Й",
+    task: "Финальный перехват — шифр Атбаша (буква заменяется на зеркальную: А↔Я, Б↔Ю…):\n\nЛЧТЧЗ\n\nРядом висит «зеркальный» алфавит. Расшифруй.",
+    answer: "ФИНИШ", hint: "Л зеркальна букве Ф. Первая буква — Ф."
+  },
+  {
+    id: 7, name: "Последний байт", letter: "С",
+    task: "Конверт с последним фрагментом шифра:\n\n«Сколько бит в одном байте?»\n\nЗапиши число цифрами.",
+    answer: "8", hint: "Не считай седьмой бит — их восемь."
+  }
+];
+
+var state = { team: "", done: {}, tries: {}, hintShown: {} };
+
+function save() { localStorage.setItem("desifrator", JSON.stringify(state)); }
+function load() {
+  try {
+    var s = JSON.parse(localStorage.getItem("desifrator"));
+    if (s) state = s;
+  } catch(e) {}
+}
+
+function show(id) {
+  document.querySelectorAll(".screen").forEach(function(s){ s.classList.remove("active"); });
+  document.getElementById(id).classList.add("active");
+  document.getElementById("teamLabel").textContent = state.team ? "команда: " + state.team : "";
+}
+
+function lettersSoFar() {
+  var out = "";
+  STATIONS.forEach(function(st){
+    out += state.done[st.id] ? st.letter : "•";
+  });
+  return out;
+}
+
+function renderMap() {
+  var grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  STATIONS.forEach(function(st){
+    var d = document.createElement("div");
+    d.className = "tile" + (state.done[st.id] ? " done" : "");
+    d.innerHTML = '<div class="num">станция ' + st.id + '</div>' +
+                  '<div class="name">' + st.name + '</div>' +
+                  '<div class="status">' + (state.done[st.id] ? "✓ " + st.letter : "?") + '</div>';
+    d.onclick = function(){ openStation(st.id); };
+    grid.appendChild(d);
+  });
+  document.getElementById("progressBar").textContent = "буквы: " + lettersSoFar();
+  var allDone = STATIONS.every(function(st){ return state.done[st.id]; });
+  var fz = document.getElementById("finalZone");
+  if (allDone) {
+    fz.innerHTML = '<button class="btn" id="btnFinish">СОБРАТЬ ПАРОЛЬ &gt;&gt;</button>';
+    document.getElementById("btnFinish").onclick = showFinal;
+  } else {
+    fz.innerHTML = "";
+  }
+}
+
+function openStation(id) {
+  var st = STATIONS.find(function(s){ return s.id === id; });
+  if (state.done[id]) { renderMap(); return; }
+  show("scr-station");
+  document.getElementById("stTitle").textContent = "Станция " + st.id + ". " + st.name;
+  document.getElementById("stTask").textContent = st.task;
+  document.getElementById("stAnswer").value = "";
+  document.getElementById("stMsg").textContent = "";
+  document.getElementById("stMsg").className = "msg";
+  document.getElementById("btnHint").style.display = "none";
+  document.getElementById("btnCheck").onclick = function(){ check(st); };
+  document.getElementById("btnHint").onclick = function(){ showHint(st); };
+  document.getElementById("stAnswer").onkeydown = function(e){ if (e.key === "Enter") check(st); };
+  document.getElementById("stAnswer").focus();
+}
+
+function check(st) {
+  var val = document.getElementById("stAnswer").value.trim().toUpperCase().replace(/\s+/g, "");
+  if (!val) return;
+  if (val === st.answer) {
+    state.done[st.id] = true;
+    save();
+    floodLetter(st.letter, st.id);
+  } else {
+    state.tries[st.id] = (state.tries[st.id] || 0) + 1;
+    save();
+    var m = document.getElementById("stMsg");
+    if (state.tries[st.id] >= 2) {
+      m.className = "msg hint";
+      m.textContent = "ОТКАЗ В ДОСТУПЕ. Подсказка доступна — нажми кнопку ниже.";
+      document.getElementById("btnHint").style.display = "inline-block";
+    } else {
+      m.className = "msg err";
+      m.textContent = "ОТКАЗ В ДОСТУПЕ. Проверь решение и попробуй ещё.";
+    }
+  }
+}
+
+function showHint(st) {
+  state.hintShown[st.id] = true;
+  save();
+  var m = document.getElementById("stMsg");
+  m.className = "msg hint";
+  m.textContent = "ПОДСКАЗКА: " + st.hint;
+}
+
+function floodLetter(letter, id) {
+  var f = document.createElement("div");
+  f.className = "letter-flood";
+  f.innerHTML = '<div class="big">' + letter + '</div>' +
+                '<div class="cap">фрагмент шифра получен — буква ' + letter + '</div>';
+  document.body.appendChild(f);
+  setTimeout(function(){
+    f.remove();
+    renderMap();
+    show("scr-map");
+  }, 1800);
+}
+
+function showFinal() {
+  document.getElementById("finalPw").textContent = PASSWORD;
+  show("scr-final");
+  var btn = document.getElementById("btnGoForm");
+  btn.onclick = function(){ window.open(FORM_URL, "_blank"); };
+}
+
+document.getElementById("btnStart").onclick = function(){
+  var name = document.getElementById("teamName").value.trim();
+  if (!name) { document.getElementById("teamName").focus(); return; }
+  state.team = name;
+  save();
+  renderMap();
+  show("scr-map");
+};
+
+document.getElementById("btnBack").onclick = function(){ renderMap(); show("scr-map"); };
+
+document.getElementById("btnReset").onclick = function(){
+  if (confirm("Сбросить весь прогресс? Прогресс сохранённой команды будет удалён.")) {
+    localStorage.removeItem("desifrator");
+    state = { team: "", done: {}, tries: {}, hintShown: {} };
+    document.getElementById("teamName").value = "";
+    show("scr-legend");
+  }
+};
+
+document.getElementById("teamName").onkeydown = function(e){
+  if (e.key === "Enter") document.getElementById("btnStart").click();
+};
+
+load();
+if (state.team) { renderMap(); show("scr-map"); }
+</script>
+</body>
+</html>
